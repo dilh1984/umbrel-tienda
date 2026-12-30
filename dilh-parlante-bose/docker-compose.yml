@@ -1,0 +1,17 @@
+version: "3.7"
+
+services:
+  server:
+    build: ./imagen
+    restart: on-failure
+    stop_grace_period: 15s
+    security_opt:
+      - apparmor:unconfined
+    environment:
+      PARLANTE: "Bose Revolve"
+    ports:
+      - "127.0.0.1:6600:6600"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+      - /run/dbus:/run/dbus
+      - /var/lib/bluetooth:/host-bluetooth
