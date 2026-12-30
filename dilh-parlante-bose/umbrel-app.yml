@@ -1,0 +1,25 @@
+manifestVersion: 1
+id: dilh-parlante-bose
+category: automation
+name: Parlante Bose
+version: "1.0.0"
+tagline: Parlante Bluetooth para Home Assistant
+description: >-
+  Conecta un parlante Bose por Bluetooth y lo ofrece a Home Assistant como reproductor MPD
+  (servidor 127.0.0.1, puerto 6600). No tiene pantalla propia.
+
+
+  Para emparejar, inicia la app y pon el parlante en modo emparejamiento.
+developer: dilh1984
+website: https://github.com/dilh1984
+repo: https://github.com/dilh1984
+support: https://github.com/dilh1984
+submitter: dilh1984
+submission: https://github.com/dilh1984
+dependencies: []
+gallery: []
+releaseNotes: ""
+port: 6680
+path: ""
+defaultUsername: ""
+defaultPassword: ""
