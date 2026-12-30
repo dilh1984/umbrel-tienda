@@ -1,0 +1,6 @@
+.fail
+load-module module-native-protocol-unix auth-anonymous=1 socket=/run/parlante/pulse.sock
+load-module module-bluetooth-policy
+load-module module-bluetooth-discover
+load-module module-switch-on-connect
+load-module module-always-sink
