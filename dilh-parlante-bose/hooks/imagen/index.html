@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parlantes Bluetooth</title>
+<style>
+:root{color-scheme:light dark;--fondo:#f3f4f1;--tarjeta:#fff;--texto:#1c211e;--suave:#5d665f;--linea:#dde1dc;--marca:#0b6b57;--sobre:#fff;--ok:#0b6b57;--mal:#a32d1c;--malf:#fbeae6}
+@media(prefers-color-scheme:dark){:root{--fondo:#121614;--tarjeta:#1b211e;--texto:#e9eeea;--suave:#9ba69f;--linea:#2e3632;--marca:#5cc9ab;--sobre:#08201a;--ok:#5cc9ab;--mal:#ffab9b;--malf:#3a1f1a}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 20px}h2{font-size:1rem;margin:28px 0 10px}
+p{margin:0}.suave{color:var(--suave);font-size:.92rem}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--linea);border-radius:14px;padding:18px}
+.nombre{font-weight:600;overflow-wrap:anywhere}.grande{font-size:1.25rem}
+.estado{color:var(--ok);font-size:.92rem}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--linea);background:transparent;color:var(--texto);cursor:pointer}
+button.principal{background:var(--marca);border-color:var(--marca);color:var(--sobre)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--marca);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;background:var(--tarjeta);border:1px solid var(--linea);border-radius:14px}
+li{display:flex;align-items:center;gap:12px;padding:12px 16px;flex-wrap:wrap}li+li{border-top:1px solid var(--linea)}
+li div:first-child{flex:1 1 180px;min-width:0}li .acciones{margin:0}
+label{display:block;margin-top:18px;font-weight:600}
+input[type=range]{width:100%;height:32px;accent-color:var(--marca)}
+#aviso{background:var(--malf);color:var(--mal);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:28px 0 10px}.cab h2{margin:0}
+</style>
+</head>
+<body><main>
+<h1>Parlantes Bluetooth</h1>
+<p id="aviso" role="alert" hidden></p>
+<section class="tarjeta" aria-live="polite">
+  <p class="nombre grande" id="actual">Cargando…</p>
+  <p class="estado" id="detalle"></p>
+  <div id="mando" hidden>
+    <label for="vol">Volumen: <span id="volnum"></span></label>
+    <input type="range" id="vol" min="0" max="100" step="5">
+    <div class="acciones">
+      <button class="principal" id="probar">Probar sonido</button>
+      <button id="desconectar">Desconectar</button>
+    </div>
+  </div>
+</section>
+<div id="zonaGuardados" hidden><h2>Tus parlantes</h2><ul id="guardados"></ul></div>
+<div class="cab"><h2>Conectar otro parlante</h2><button id="buscar" class="principal">Buscar parlantes</button></div>
+<p class="suave" id="ayuda">Pon el parlante en modo emparejamiento: casi siempre se mantiene presionado su botón Bluetooth hasta que la luz parpadea.</p>
+<ul id="nuevos" hidden style="margin-top:12px"></ul>
+<p class="suave" style="margin-top:28px">En Home Assistant, el parlante conectado aquí suena a través del reproductor MPD.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let e=null,arrastra=false,errLocal=null,olvidar=null,firma='';
+async function pedir(accion,datos={}){
+  errLocal=null;
+  try{const r=await fetch('api/'+accion,{method:'POST',headers:{'Content-Type':'application/json','X-Parlante':'1'},body:JSON.stringify(datos)});
+    if(!r.ok)errLocal=(await r.json().catch(()=>({}))).error||'No se pudo completar la acción.';
+  }catch{errLocal='No hay conexión con el servidor.'}
+  await leer();
+}
+function boton(texto,fn,clase){const b=document.createElement('button');b.textContent=texto;b.onclick=fn;if(clase)b.className=clase;b.disabled=!!e.op;return b}
+function senal(s){return s==null?'':s>-65?'Buena señal':s>-80?'Señal regular':'Señal débil'}
+function fila(p,guardado){
+  const li=document.createElement('li'),t=document.createElement('div'),n=document.createElement('p'),d=document.createElement('p'),a=document.createElement('div');
+  n.className='nombre';n.textContent=p.nombre;d.className='suave';a.className='acciones';
+  const ocupado=e.op&&e.op.mac===p.mac;
+  d.textContent=ocupado?textoOp():guardado?(p.preferido&&e.auto?'Desconectado. Se conectará solo cuando esté encendido':'Desconectado'):senal(p.senal)||'Disponible';
+  t.append(n,d);
+  a.append(boton(guardado?'Conectar':'Emparejar',()=>pedir('conectar',{mac:p.mac})));
+  if(guardado)a.append(boton(olvidar===p.mac?'¿Seguro? Olvidar':'Olvidar',()=>{if(olvidar===p.mac){olvidar=null;pedir('olvidar',{mac:p.mac})}else{olvidar=p.mac;pintar();setTimeout(()=>{olvidar=null;pintar()},5000)}}));
+  li.append(t,a);return li;
+}
+function textoOp(){return {conectar:'Conectando… puede tardar un minuto',desconectar:'Desconectando…',olvidar:'Olvidando…',probar:'Reproduciendo la prueba…'}[e.op.tipo]}
+function pintar(){
+  if(!e)return;
+  const aviso=errLocal||e.error||(!e.adaptador&&'El Bluetooth del servidor no está disponible.');
+  if($('aviso').textContent!==(aviso||''))$('aviso').textContent=aviso||'';$('aviso').hidden=!aviso;
+  const c=e.parlantes.find(p=>p.conectado),otros=e.parlantes.filter(p=>p!==c);
+  $('actual').textContent=c?c.nombre:'Ningún parlante conectado';
+  $('detalle').textContent=e.op&&(!c||e.op.mac===c.mac)?textoOp():c?'Conectado':'';
+  $('mando').hidden=!c;$('probar').disabled=$('desconectar').disabled=!!e.op;$('vol').disabled=e.volumen==null;
+  if(c&&!arrastra){$('vol').value=e.volumen??0;$('volnum').textContent=e.volumen==null?'preparando audio…':e.volumen+' %'}
+  $('buscar').textContent=e.buscando?'Buscando…':'Buscar parlantes';$('buscar').disabled=e.buscando||!!e.op||!e.adaptador;
+  // Las listas solo se redibujan si cambian, para no perder el foco del teclado.
+  const f=JSON.stringify([otros.map(p=>[p.mac,p.nombre,p.emparejado,p.preferido,senal(p.senal)]),e.op,e.auto,olvidar]);
+  if(f!==firma){firma=f;
+    const g=otros.filter(p=>p.emparejado),n=otros.filter(p=>!p.emparejado);
+    $('zonaGuardados').hidden=!g.length;$('guardados').replaceChildren(...g.map(p=>fila(p,true)));
+    $('nuevos').hidden=!n.length;$('nuevos').replaceChildren(...n.map(p=>fila(p,false)));}
+}
+let turno=0;
+async function leer(){const t=++turno;try{const r=await fetch('api/estado');if(!r.ok)throw 0;const d=await r.json();if(t!==turno)return;e=d;if(errLocal==='No hay conexión con el servidor.')errLocal=null}catch{errLocal='No hay conexión con el servidor.';if(!e){$('aviso').textContent=errLocal;$('aviso').hidden=false}}pintar()}
+const mac=()=>e.parlantes.find(p=>p.conectado)?.mac;
+$('buscar').onclick=()=>pedir('buscar');
+$('probar').onclick=()=>pedir('probar',{mac:mac()});
+$('desconectar').onclick=()=>pedir('desconectar',{mac:mac()});
+$('vol').oninput=()=>{arrastra=true;$('volnum').textContent=$('vol').value+' %'};
+$('vol').onchange=async()=>{await pedir('volumen',{mac:mac(),valor:+$('vol').value});arrastra=false;leer()};
+(async function ciclo(){await leer();setTimeout(ciclo,document.hidden?10000:2000)})();
+</script>
+</body></html>

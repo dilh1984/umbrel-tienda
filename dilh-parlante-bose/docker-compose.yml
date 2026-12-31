@@ -1,14 +1,18 @@
 version: "3.7"
 
 services:
+  app_proxy:
+    environment:
+      APP_HOST: dilh-parlante-bose_server_1
+      APP_PORT: 8080
+
   server:
-    build: ${APP_DATA_DIR}/imagen
+    # Umbrel solo copia algunas carpetas al actualizar; "hooks" es una de ellas.
+    build: ${APP_DATA_DIR}/hooks/imagen
     restart: on-failure
     stop_grace_period: 15s
     security_opt:
       - apparmor:unconfined
-    environment:
-      PARLANTE: "Bose Revolve"
     ports:
       - "127.0.0.1:6600:6600"
     volumes:
